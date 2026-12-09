@@ -433,7 +433,12 @@ const POOL=[...M.flatMap(m=>[{...m.E,m:m.n},...m.X.map(x=>({...x,m:m.n}))]),{...
 const K='ptk-tentti-v1';
 let S={l:{},e:{},c:{},d:{}};
 try{const s=JSON.parse(localStorage.getItem(K)||'null');if(s)S=Object.assign(S,s)}catch(e){}
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+let dbDoc=null,pend=null,where='Tämän selaimen muisti (säilyy, kun suljet selaimen)';
+const saveLocal=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const save=()=>{S.u=Date.now();saveLocal();if(dbDoc){clearTimeout(pend);pend=setTimeout(()=>{try{dbDoc.set({s:JSON.stringify(S),u:S.u}).catch(()=>{})}catch(e){}},800)}};
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const dec=t=>JSON.parse(decodeURIComponent(escape(atob(t.trim()))));
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -463,7 +468,7 @@ return `<h1>Päätöksentekokäyttäytyminen: tenttivalmennus</h1><p class="lead
 <li><b>Päivä 2, ilta</b><span>Tenttisimulaatio: viisi arvottua kysymystä, vastaa neljään ajastimella. Kertaa heikoimmat kohdat.</span></li>
 <li><b>Tenttiaamu</b><span>Kaikki muistikortit ja "En vielä" -kortit uudelleen.</span></li></ul>
 <div class="key">Tenttivinkki: hyvä vastaus määrittelee käsitteet, nimeää artikkelin ja sen keskeisen tuloksen, antaa konkreettisen esimerkin ja tekee perustellun johtopäätöksen. Mallivastausten avainkohdat noudattavat tätä rakennetta.</div>
-<footer>Edistyminen tallentuu tämän selaimen muistiin. <button class="btn gh" id="rst" style="min-height:38px;padding:4px 12px;margin-left:8px">Nollaa edistyminen</button><span id="rstc"></span></footer>`}
+<footer><h3 style="margin-top:0">Edistymisen tallennus</h3><p>Tallennuspaikka: <b id="where">${where}</b>. Edistyminen tallentuu automaattisesti jokaisen vastauksen jälkeen.</p><p>Varmuuskopio tai siirto toiselle laitteelle: kopioi edistymiskoodi ja liitä se toisella laitteella alla olevaan kenttään.</p><div class="row" style="margin-top:8px"><button class="btn gh" id="exp">Kopioi edistymiskoodi</button><span id="expm" class="meta"></span></div><textarea id="imp" style="min-height:90px;margin-top:12px" placeholder="Liitä edistymiskoodi tähän"></textarea><div class="row" style="margin-top:8px"><button class="btn gh" id="impb">Lataa edistyminen koodista</button><span id="impm" class="meta"></span></div><div class="row"><button class="btn gh" id="rst">Nollaa edistyminen</button><span id="rstc"></span></div></footer>`}
 function lock(t){return `<div class="lock"><h2>Lukittu</h2><p style="margin:auto">${t}</p></div>`}
 function mod(i){const m=M[i];if(!open(i))return `<p class="meta">Moduuli ${m.n}</p><h1>${m.t}</h1>`+lock(`Suorita ensin moduuli ${M[i-1].n}: ${M[i-1].t}, mukaan lukien sen essee.`);
 const n=ld(m),L=m.L.length;let c=cur[m.id];if(c==null)c=Math.min(n,L);cur[m.id]=c;
@@ -533,12 +538,19 @@ if(b.dataset.p!=null&&exam){exam.p[+b.dataset.p]=b.checked;go(false);return}
 if(b.id==='sub'&&exam){exam.sub=true;exam.t1=Date.now();go(true);return}
 if(b.dataset.x!=null&&exam){exam.k[b.dataset.x]=b.checked;const y=window.scrollY;go(false);window.scrollTo({top:y});return}
 if(b.id==='rst'){$('#rstc').innerHTML=' Haluatko varmasti poistaa kaiken edistymisen? <button class="btn" id="rsty" style="min-height:38px;padding:4px 12px">Kyllä, nollaa</button>';return}
+if(b.id==='exp'){const c=enc(S);const ok=()=>{$('#expm').textContent='Koodi kopioitu leikepöydälle.'};const fb=()=>{$('#imp').value=c;$('#imp').select();$('#expm').textContent='Kopioi koodi alla olevasta kentästä.'};try{navigator.clipboard.writeText(c).then(ok,fb)}catch(e){fb()}return}
+if(b.id==='impb'){try{const r=dec($('#imp').value);if(!r||typeof r!=='object'||!r.l)throw 0;S=Object.assign({l:{},e:{},c:{},d:{}},r);save();cur={};cards.q=null;go(true);$('#impm')&&($('#impm').textContent='Edistyminen ladattu.')}catch(e){$('#impm').textContent='Koodia ei voitu lukea. Tarkista, että kopioit sen kokonaan.'}return}
 if(b.id==='rsty'){S={l:{},e:{},c:{},d:{}};save();cur={};exam=null;cards.q=null;go(true);return}
 });
 document.addEventListener('input',ev=>{const t=ev.target;const h=location.hash.slice(1);
 if(t.id==='ta'){const m=M.find(x=>x.id===h);S.d[m.id].t=t.value;save();const w=words(t.value);$('#wc').textContent=w+' sanaa'+(w<60?' · vähintään 60 sanaa ennen mallivastausta':'');const r=$('#rev');if(r)r.disabled=w<60}
 if(t.dataset.a!=null&&exam)exam.a[t.dataset.a]=t.value});
 render();
+(async()=>{try{if(!window.claude||!window.claude.use)return;const db=await window.claude.use('db');const us=await window.claude.use('user');if(!db||!us)return;const id=await us.id();if(!id)return;const doc=db.collection('data/users/'+id).doc('progress');let first=true;
+const t=setTimeout(()=>{if(first){where='Tämän selaimen muisti (Claude-tiliin ei saatu yhteyttä)';const w=$('#where');if(w)w.textContent=where}},10000);
+doc.onSnapshot(sn=>{const fc=sn.metadata&&sn.metadata.fromCache;if(!sn.exists&&fc)return;let r=null;if(sn.exists){try{r=JSON.parse(sn.data().s||'null')}catch(e){}}
+if(r&&(r.u||0)>(S.u||0)){S=Object.assign({l:{},e:{},c:{},d:{}},r);saveLocal();const a=document.activeElement;if(!(a&&a.tagName==='TEXTAREA'))render()}
+if(first&&!fc){first=false;clearTimeout(t);dbDoc=doc;where='Claude-tilisi (säilyy, kun suljet selaimen, ja siirtyy laitteelta toiselle)';const w=$('#where');if(w)w.textContent=where;if((!r&&Object.keys(S.l).length)||(S.u||0)>((r&&r.u)||0))save()}},()=>{})}catch(e){}})();
 }
 </script>
 </body>
